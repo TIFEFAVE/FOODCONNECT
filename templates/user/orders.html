@@ -1,0 +1,293 @@
+{% extends "base.html" %}
+
+{% block title %}My Orders - Food Connect{% endblock %}
+
+{% block content %}
+<div class="container">
+    <h2 class="mb-4"><i class="fas fa-receipt me-2"></i>My Orders</h2>
+    
+    {% if orders %}
+        <div class="row">
+            {% for order in orders %}
+            <div class="col-md-6 col-lg-4 mb-4">
+                <div class="card h-100">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <strong>Order #{{ order.id }}</strong>
+                        <span class="badge bg-{{ 'success' if order.status == 'delivered' else 'warning' if order.status == 'preparing' else 'primary' if order.status == 'ready' else 'danger' if order.status == 'cancelled' else 'secondary' }}">
+                            {{ order.status.title() }}
+                        </span>
+                    </div>
+                    
+                    <div class="card-body">
+                        <div class="mb-2">
+                            <strong>Total: <span class="text-orange">${{ "%.2f"|format(order.total_amount) }}</span></strong>
+                        </div>
+                        
+                        <div class="mb-2">
+                            <small class="text-muted">
+                                <i class="fas fa-calendar me-1"></i>
+                                {{ order.created_at.strftime('%B %d, %Y at %I:%M %p') }}
+                            </small>
+                        </div>
+                        
+                        <div class="mb-2">
+                            <small class="text-muted">
+                                <i class="fas fa-box me-1"></i>
+                                {{ order.order_items|length }} item{{ 's' if order.order_items|length != 1 else '' }}
+                            </small>
+                        </div>
+                        
+                        {% if order.delivery_address %}
+                        <div class="mb-2">
+                            <small class="text-muted">
+                                <i class="fas fa-map-marker-alt me-1"></i>
+                                {{ order.delivery_address[:50] }}{{ '...' if order.delivery_address|length > 50 else '' }}
+                            </small>
+                        </div>
+                        {% endif %}
+                        
+                        <!-- Order Status Timeline -->
+                        <div class="mt-3">
+                            <small class="text-muted d-block mb-2">Order Progress:</small>
+                            <div class="progress" style="height: 8px;">
+                                {% set progress = 25 if order.status == 'pending' else 50 if order.status == 'preparing' else 75 if order.status == 'ready' else 100 if order.status == 'delivered' else 0 %}
+                                <div class="progress-bar bg-orange" role="progressbar" style="width: {{ progress }}%" aria-valuenow="{{ progress }}" aria-valuemin="0" aria-valuemax="100"></div>
+                            </div>
+                            <div class="d-flex justify-content-between mt-1">
+                                <small class="text-{{ 'orange' if order.status in ['pending', 'preparing', 'ready', 'delivered'] else 'muted' }}">Pending</small>
+                                <small class="text-{{ 'orange' if order.status in ['preparing', 'ready', 'delivered'] else 'muted' }}">Preparing</small>
+                                <small class="text-{{ 'orange' if order.status in ['ready', 'delivered'] else 'muted' }}">Ready</small>
+                                <small class="text-{{ 'orange' if order.status == 'delivered' else 'muted' }}">Delivered</small>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="card-footer">
+                        <button class="btn btn-info btn-sm w-100" data-bs-toggle="modal" data-bs-target="#orderModal{{ order.id }}">
+                            <i class="fas fa-eye me-1"></i>View Details
+                        </button>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        
+        <!-- Order Detail Modals -->
+        {% for order in orders %}
+        <div class="modal fade" id="orderModal{{ order.id }}">
+            <div class="modal-dialog modal-lg">
+                <div class="modal-content">
+                    <div class="modal-header bg-orange text-white">
+                        <h5 class="modal-title">Order #{{ order.id }} Details</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <h6>Order Information</h6>
+                                <table class="table table-sm">
+                                    <tr>
+                                        <td><strong>Status:</strong></td>
+                                        <td>
+                                            <span class="badge bg-{{ 'success' if order.status == 'delivered' else 'warning' if order.status == 'preparing' else 'primary' if order.status == 'ready' else 'danger' if order.status == 'cancelled' else 'secondary' }}">
+                                                {{ order.status.title() }}
+                                            </span>
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>Order Date:</strong></td>
+                                        <td>{{ order.created_at.strftime('%B %d, %Y') }}</td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>Order Time:</strong></td>
+                                        <td>{{ order.created_at.strftime('%I:%M %p') }}</td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>Total Amount:</strong></td>
+                                        <td><strong class="text-orange">${{ "%.2f"|format(order.total_amount) }}</strong></td>
+                                    </tr>
+                                </table>
+                                
+                                {% if order.delivery_address %}
+                                <h6>Delivery Address</h6>
+                                <div class="bg-light p-2 rounded mb-3">
+                                    <i class="fas fa-map-marker-alt me-2 text-orange"></i>
+                                    {{ order.delivery_address }}
+                                </div>
+                                {% endif %}
+                                
+                                {% if order.phone %}
+                                <h6>Contact Information</h6>
+                                <div class="bg-light p-2 rounded mb-3">
+                                    <i class="fas fa-phone me-2 text-orange"></i>
+                                    {{ order.phone }}
+                                </div>
+                                {% endif %}
+                                
+                                {% if order.notes %}
+                                <h6>Special Instructions</h6>
+                                <div class="bg-light p-2 rounded">
+                                    <i class="fas fa-sticky-note me-2 text-orange"></i>
+                                    {{ order.notes }}
+                                </div>
+                                {% endif %}
+                            </div>
+                            
+                            <div class="col-md-6">
+                                <h6>Items Ordered</h6>
+                                <div class="table-responsive">
+                                    <table class="table table-sm">
+                                        <thead>
+                                            <tr>
+                                                <th>Item</th>
+                                                <th>Qty</th>
+                                                <th>Price</th>
+                                                <th>Total</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {% for item in order.order_items %}
+                                            <tr>
+                                                <td>
+                                                    <div class="d-flex align-items-center">
+                                                        {% if item.menu_item.image_filename %}
+                                                            <img src="{{ url_for('static', filename='../uploads/' + item.menu_item.image_filename) }}" 
+                                                                 class="rounded me-2" style="width: 30px; height: 30px; object-fit: cover;">
+                                                        {% endif %}
+                                                        <small>{{ item.menu_item.name }}</small>
+                                                    </div>
+                                                </td>
+                                                <td>{{ item.quantity }}</td>
+                                                <td>${{ "%.2f"|format(item.price) }}</td>
+                                                <td>${{ "%.2f"|format(item.price * item.quantity) }}</td>
+                                            </tr>
+                                            {% endfor %}
+                                        </tbody>
+                                        <tfoot>
+                                            <tr class="table-warning">
+                                                <th colspan="3">Total</th>
+                                                <th>${{ "%.2f"|format(order.total_amount) }}</th>
+                                            </tr>
+                                        </tfoot>
+                                    </table>
+                                </div>
+                                
+                                <!-- Order Timeline -->
+                                <h6 class="mt-3">Order Status</h6>
+                                <div class="timeline">
+                                    <div class="timeline-item {{ 'active' if order.status in ['pending', 'preparing', 'ready', 'delivered'] else '' }}">
+                                        <i class="fas fa-clock"></i>
+                                        <span>Order Placed</span>
+                                        <small>{{ order.created_at.strftime('%I:%M %p') }}</small>
+                                    </div>
+                                    <div class="timeline-item {{ 'active' if order.status in ['preparing', 'ready', 'delivered'] else '' }}">
+                                        <i class="fas fa-fire"></i>
+                                        <span>Preparing</span>
+                                        {% if order.status in ['preparing', 'ready', 'delivered'] %}
+                                            <small>In progress</small>
+                                        {% endif %}
+                                    </div>
+                                    <div class="timeline-item {{ 'active' if order.status in ['ready', 'delivered'] else '' }}">
+                                        <i class="fas fa-check-circle"></i>
+                                        <span>Ready for Delivery</span>
+                                        {% if order.status in ['ready', 'delivered'] %}
+                                            <small>Completed</small>
+                                        {% endif %}
+                                    </div>
+                                    <div class="timeline-item {{ 'active' if order.status == 'delivered' else '' }}">
+                                        <i class="fas fa-truck"></i>
+                                        <span>Delivered</span>
+                                        {% if order.status == 'delivered' %}
+                                            <small>{{ order.updated_at.strftime('%I:%M %p') if order.updated_at else 'Completed' }}</small>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                        {% if order.status == 'delivered' %}
+                            <a href="{{ url_for('user.menu') }}" class="btn btn-orange">
+                                <i class="fas fa-redo me-1"></i>Order Again
+                            </a>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+        
+    {% else %}
+        <div class="row justify-content-center">
+            <div class="col-md-6">
+                <div class="card text-center">
+                    <div class="card-body">
+                        <i class="fas fa-receipt fa-4x text-muted mb-3"></i>
+                        <h4>No orders yet</h4>
+                        <p class="text-muted">You haven't placed any orders yet. Start browsing our delicious menu!</p>
+                        <a href="{{ url_for('user.menu') }}" class="btn btn-orange">
+                            <i class="fas fa-utensils me-2"></i>Browse Menu
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<style>
+.timeline {
+    position: relative;
+    padding-left: 30px;
+}
+
+.timeline-item {
+    position: relative;
+    padding-bottom: 20px;
+    border-left: 2px solid #dee2e6;
+}
+
+.timeline-item:last-child {
+    border-left: none;
+}
+
+.timeline-item.active {
+    border-left-color: #ff8c00;
+}
+
+.timeline-item i {
+    position: absolute;
+    left: -10px;
+    top: 0;
+    background: #fff;
+    border: 2px solid #dee2e6;
+    border-radius: 50%;
+    width: 20px;
+    height: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+}
+
+.timeline-item.active i {
+    border-color: #ff8c00;
+    color: #ff8c00;
+}
+
+.timeline-item span {
+    display: block;
+    font-weight: 500;
+    margin-left: 15px;
+}
+
+.timeline-item small {
+    display: block;
+    margin-left: 15px;
+    color: #6c757d;
+}
+</style>
+{% endblock %}

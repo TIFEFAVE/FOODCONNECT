@@ -1,0 +1,224 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Food Connect{% endblock %}
+
+{% block content %}
+<div class="container">
+    <h2 class="mb-4"><i class="fas fa-home me-2"></i>Welcome, {{ user.full_name or user.username }}!</h2>
+    
+    <!-- Quick Stats -->
+    <div class="row mb-4">
+        <div class="col-md-4">
+            <div class="card bg-orange text-white">
+                <div class="card-body text-center">
+                    <i class="fas fa-shopping-bag fa-2x mb-2"></i>
+                    <h5>{{ user.orders|length }}</h5>
+                    <small>Total Orders</small>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-4">
+            <div class="card bg-yellow text-dark">
+                <div class="card-body text-center">
+                    <i class="fas fa-shopping-cart fa-2x mb-2"></i>
+                    <h5>{{ session.cart.values() | sum if session.cart else 0 }}</h5>
+                    <small>Items in Cart</small>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-4">
+            <div class="card bg-orange text-white">
+                <div class="card-body text-center">
+                    <i class="fas fa-star fa-2x mb-2"></i>
+                    <h5>{{ recent_orders|selectattr('status', 'equalto', 'delivered')|list|length }}</h5>
+                    <small>Completed Orders</small>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Quick Actions -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <h4>Quick Actions</h4>
+            <div class="row">
+                <div class="col-md-3">
+                    <a href="{{ url_for('user.menu') }}" class="btn btn-orange w-100 mb-2">
+                        <i class="fas fa-utensils me-2"></i>Browse Menu
+                    </a>
+                </div>
+                <div class="col-md-3">
+                    <a href="{{ url_for('user.cart') }}" class="btn btn-outline-orange w-100 mb-2">
+                        <i class="fas fa-shopping-cart me-2"></i>View Cart
+                    </a>
+                </div>
+                <div class="col-md-3">
+                    <a href="{{ url_for('user.orders') }}" class="btn btn-outline-orange w-100 mb-2">
+                        <i class="fas fa-receipt me-2"></i>My Orders
+                    </a>
+                </div>
+                <div class="col-md-3">
+                    <a href="{{ url_for('user.profile') }}" class="btn btn-outline-orange w-100 mb-2">
+                        <i class="fas fa-user me-2"></i>My Profile
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Featured Items -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <h4>Featured Items</h4>
+            {% if featured_items %}
+                <div class="row">
+                    {% for item in featured_items %}
+                    <div class="col-md-4 col-lg-2 mb-3">
+                        <div class="card h-100">
+                            {% if item.image_filename %}
+                                <img src="{{ url_for('static', filename='../uploads/' + item.image_filename) }}" class="card-img-top" style="height: 120px; object-fit: cover;">
+                            {% else %}
+                                <div class="card-img-top bg-light d-flex align-items-center justify-content-center" style="height: 120px;">
+                                    <i class="fas fa-utensils fa-2x text-muted"></i>
+                                </div>
+                            {% endif %}
+                            
+                            <div class="card-body p-2">
+                                <h6 class="card-title mb-1">{{ item.name }}</h6>
+                                <p class="card-text mb-1">
+                                    <strong>${{ "%.2f"|format(item.price) }}</strong>
+                                </p>
+                                <a href="{{ url_for('user.add_to_cart', item_id=item.id) }}" class="btn btn-orange btn-sm w-100">
+                                    <i class="fas fa-plus me-1"></i>Add to Cart
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="alert alert-info">
+                    <i class="fas fa-info-circle me-2"></i>No featured items available at the moment.
+                </div>
+            {% endif %}
+        </div>
+    </div>
+    
+    <!-- Recent Orders -->
+    <div class="row">
+        <div class="col-12">
+            <h4>Recent Orders</h4>
+            {% if recent_orders %}
+                <div class="table-responsive">
+                    <table class="table table-striped">
+                        <thead>
+                            <tr>
+                                <th>Order #</th>
+                                <th>Items</th>
+                                <th>Total</th>
+                                <th>Status</th>
+                                <th>Date</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for order in recent_orders %}
+                            <tr>
+                                <td>#{{ order.id }}</td>
+                                <td>{{ order.order_items|length }} items</td>
+                                <td>${{ "%.2f"|format(order.total_amount) }}</td>
+                                <td>
+                                    <span class="badge bg-{{ 'success' if order.status == 'delivered' else 'warning' if order.status == 'preparing' else 'primary' if order.status == 'ready' else 'danger' if order.status == 'cancelled' else 'secondary' }}">
+                                        {{ order.status.title() }}
+                                    </span>
+                                </td>
+                                <td>{{ order.created_at.strftime('%Y-%m-%d') }}</td>
+                                <td>
+                                    <button class="btn btn-info btn-sm" data-bs-toggle="modal" data-bs-target="#viewOrderModal{{ order.id }}">
+                                        <i class="fas fa-eye"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div class="alert alert-info">
+                    <i class="fas fa-info-circle me-2"></i>No orders yet. <a href="{{ url_for('user.menu') }}" class="alert-link">Start ordering now!</a>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- View Order Modals -->
+{% for order in recent_orders %}
+<div class="modal fade" id="viewOrderModal{{ order.id }}">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-info text-white">
+                <h5 class="modal-title">Order Details - #{{ order.id }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <h6>Order Information</h6>
+                <table class="table table-sm">
+                    <tr>
+                        <td><strong>Status:</strong></td>
+                        <td>
+                            <span class="badge bg-{{ 'success' if order.status == 'delivered' else 'warning' if order.status == 'preparing' else 'primary' if order.status == 'ready' else 'danger' if order.status == 'cancelled' else 'secondary' }}">
+                                {{ order.status.title() }}
+                            </span>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td><strong>Order Date:</strong></td>
+                        <td>{{ order.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                    </tr>
+                    {% if order.delivery_address %}
+                    <tr>
+                        <td><strong>Delivery Address:</strong></td>
+                        <td>{{ order.delivery_address }}</td>
+                    </tr>
+                    {% endif %}
+                </table>
+                
+                <h6>Items Ordered</h6>
+                <table class="table table-sm">
+                    <thead>
+                        <tr>
+                            <th>Item</th>
+                            <th>Qty</th>
+                            <th>Price</th>
+                            <th>Total</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in order.order_items %}
+                        <tr>
+                            <td>{{ item.menu_item.name }}</td>
+                            <td>{{ item.quantity }}</td>
+                            <td>${{ "%.2f"|format(item.price) }}</td>
+                            <td>${{ "%.2f"|format(item.price * item.quantity) }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                    <tfoot>
+                        <tr class="table-warning">
+                            <th colspan="3">Total</th>
+                            <th>${{ "%.2f"|format(order.total_amount) }}</th>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endfor %}
+{% endblock %}

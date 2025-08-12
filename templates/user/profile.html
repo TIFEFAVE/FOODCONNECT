@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+
+{% block title %}My Profile - Food Connect{% endblock %}
+
+{% block content %}
+<div class="container">
+    <h2 class="mb-4"><i class="fas fa-user me-2"></i>My Profile</h2>
+    
+    <div class="row">
+        <div class="col-md-8">
+            <!-- Profile Information -->
+            <div class="card">
+                <div class="card-header bg-orange text-white">
+                    <h5><i class="fas fa-user-edit me-2"></i>Personal Information</h5>
+                </div>
+                <div class="card-body">
+                    <form method="POST">
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="full_name" class="form-label">Full Name *</label>
+                                <input type="text" class="form-control" id="full_name" name="full_name" value="{{ user.full_name or '' }}" required>
+                            </div>
+                            
+                            <div class="col-md-6 mb-3">
+                                <label for="email" class="form-label">Email Address *</label>
+                                <input type="email" class="form-control" id="email" name="email" value="{{ user.email }}" required>
+                            </div>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="phone" class="form-label">Phone Number</label>
+                                <input type="tel" class="form-control" id="phone" name="phone" value="{{ user.phone or '' }}">
+                                <small class="form-text text-muted">Used for order notifications and delivery</small>
+                            </div>
+                            
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Username</label>
+                                <input type="text" class="form-control" value="{{ user.username }}" readonly>
+                                <small class="form-text text-muted">Username cannot be changed</small>
+                            </div>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="address" class="form-label">Default Delivery Address</label>
+                            <textarea class="form-control" id="address" name="address" rows="3">{{ user.address or '' }}</textarea>
+                            <small class="form-text text-muted">This address will be pre-filled during checkout</small>
+                        </div>
+                        
+                        <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                            <button type="submit" class="btn btn-orange">
+                                <i class="fas fa-save me-2"></i>Update Profile
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-4">
+            <!-- Account Summary -->
+            <div class="card">
+                <div class="card-header bg-yellow">
+                    <h5><i class="fas fa-chart-bar me-2"></i>Account Summary</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row text-center">
+                        <div class="col-6 mb-3">
+                            <h4 class="text-orange">{{ user.orders|length }}</h4>
+                            <small>Total Orders</small>
+                        </div>
+                        <div class="col-6 mb-3">
+                            <h4 class="text-orange">{{ user.orders|selectattr('status', 'equalto', 'delivered')|list|length }}</h4>
+                            <small>Completed</small>
+                        </div>
+                    </div>
+                    
+                    <hr>
+                    
+                    <div class="mb-2">
+                        <small class="text-muted">Member Since:</small><br>
+                        <strong>{{ user.created_at.strftime('%B %d, %Y') }}</strong>
+                    </div>
+                    
+                    {% if user.orders %}
+                        {% set total_spent = user.orders|selectattr('status', 'equalto', 'delivered')|map(attribute='total_amount')|sum %}
+                        <div class="mb-2">
+                            <small class="text-muted">Total Spent:</small><br>
+                            <strong class="text-orange">${{ "%.2f"|format(total_spent) }}</strong>
+                        </div>
+                        
+                        {% set last_order = user.orders|sort(attribute='created_at')|last %}
+                        <div class="mb-2">
+                            <small class="text-muted">Last Order:</small><br>
+                            <strong>{{ last_order.created_at.strftime('%B %d, %Y') }}</strong>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+            
+            <!-- Recent Activity -->
+            <div class="card mt-3">
+                <div class="card-header">
+                    <h6><i class="fas fa-history me-2"></i>Recent Activity</h6>
+                </div>
+                <div class="card-body">
+                    {% if user.orders %}
+                        {% for order in user.orders|sort(attribute='created_at', reverse=true)[:5] %}
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <div>
+                                <small><strong>Order #{{ order.id }}</strong></small><br>
+                                <small class="text-muted">{{ order.created_at.strftime('%b %d, %Y') }}</small>
+                            </div>
+                            <div class="text-end">
+                                <span class="badge bg-{{ 'success' if order.status == 'delivered' else 'warning' if order.status == 'preparing' else 'primary' if order.status == 'ready' else 'danger' if order.status == 'cancelled' else 'secondary' }}">
+                                    {{ order.status.title() }}
+                                </span><br>
+                                <small class="text-orange">${{ "%.2f"|format(order.total_amount) }}</small>
+                            </div>
+                        </div>
+                        {% if not loop.last %}<hr class="my-2">{% endif %}
+                        {% endfor %}
+                        
+                        <div class="d-grid mt-3">
+                            <a href="{{ url_for('user.orders') }}" class="btn btn-outline-orange btn-sm">
+                                <i class="fas fa-eye me-1"></i>View All Orders
+                            </a>
+                        </div>
+                    {% else %}
+                        <p class="text-muted text-center">No orders yet</p>
+                        <div class="d-grid">
+                            <a href="{{ url_for('user.menu') }}" class="btn btn-orange btn-sm">
+                                <i class="fas fa-utensils me-1"></i>Start Ordering
+                            </a>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+            
+            <!-- Quick Actions -->
+            <div class="card mt-3">
+                <div class="card-header">
+                    <h6><i class="fas fa-lightning-bolt me-2"></i>Quick Actions</h6>
+                </div>
+                <div class="card-body">
+                    <div class="d-grid gap-2">
+                        <a href="{{ url_for('user.menu') }}" class="btn btn-outline-orange btn-sm">
+                            <i class="fas fa-utensils me-1"></i>Browse Menu
+                        </a>
+                        <a href="{{ url_for('user.cart') }}" class="btn btn-outline-orange btn-sm">
+                            <i class="fas fa-shopping-cart me-1"></i>View Cart
+                            {% if session.cart %}
+                                <span class="badge bg-orange">{{ session.cart.values() | sum }}</span>
+                            {% endif %}
+                        </a>
+                        <a href="{{ url_for('user.orders') }}" class="btn btn-outline-orange btn-sm">
+                            <i class="fas fa-receipt me-1"></i>Order History
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

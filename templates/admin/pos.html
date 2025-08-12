@@ -1,0 +1,390 @@
+{% extends "base.html" %}
+
+{% block title %}POS System - Admin Dashboard{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    {% if not show_history %}
+        <!-- POS System -->
+        <div class="row">
+            <div class="col-md-8">
+                <h2 class="mb-4"><i class="fas fa-cash-register me-2"></i>Point of Sale System</h2>
+                
+                <!-- Menu Items -->
+                <div class="row">
+                    {% for category in categories %}
+                        <div class="col-12 mb-3">
+                            <h5 class="text-orange">{{ category.name }}</h5>
+                            <div class="row">
+                                {% for item in menu_items if item.category_id == category.id %}
+                                    <div class="col-md-3 mb-2">
+                                        <button class="btn btn-outline-orange w-100 pos-item" 
+                                                data-id="{{ item.id }}" 
+                                                data-name="{{ item.name }}" 
+                                                data-price="{{ item.price }}">
+                                            <div class="text-center">
+                                                <small>{{ item.name }}</small><br>
+                                                <strong>{{ item.price|currency }}</strong>
+                                            </div>
+                                        </button>
+                                    </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+            
+            <div class="col-md-4">
+                <!-- Cart -->
+                <div class="card">
+                    <div class="card-header bg-orange text-white">
+                        <h5><i class="fas fa-shopping-cart me-2"></i>Current Sale</h5>
+                    </div>
+                    <div class="card-body">
+                        <div id="cart-items">
+                            <p class="text-muted text-center">No items selected</p>
+                        </div>
+                        
+                        <hr>
+                        
+                        <div class="d-flex justify-content-between">
+                            <strong>Total: </strong>
+                            <strong id="total-amount">CFA 0</strong>
+                        </div>
+                        
+                        <hr>
+                        
+                        <!-- Customer and Payment Info -->
+                        <form id="pos-form" method="POST" action="{{ url_for('pos.process_sale') }}">
+                            <div class="mb-3">
+                                <label for="customer_name" class="form-label">Customer Name (Optional)</label>
+                                <input type="text" class="form-control" id="customer_name" name="customer_name">
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label for="payment_method" class="form-label">Payment Method *</label>
+                                <select class="form-select" id="payment_method" name="payment_method" required>
+                                    <option value="">Select Payment Method</option>
+                                    <option value="cash">Cash</option>
+                                    <option value="card">Card</option>
+                                </select>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label for="notes" class="form-label">Notes</label>
+                                <textarea class="form-control" id="notes" name="notes" rows="2"></textarea>
+                            </div>
+                            
+                            <div id="cart-form-items"></div>
+                            
+                            <div class="d-grid gap-2">
+                                <button type="button" class="btn btn-secondary" onclick="clearCart()">
+                                    <i class="fas fa-trash me-2"></i>Clear Cart
+                                </button>
+                                <button type="submit" class="btn btn-orange" id="process-sale-btn" disabled>
+                                    <i class="fas fa-credit-card me-2"></i>Process Sale
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+                
+                <!-- Today's Summary -->
+                <div class="card mt-3">
+                    <div class="card-header bg-yellow">
+                        <h6><i class="fas fa-chart-bar me-2"></i>Today's Summary</h6>
+                    </div>
+                    <div class="card-body">
+                        <div class="row text-center">
+                            <div class="col-6">
+                                <h4>{{ today_sales_count }}</h4>
+                                <small>Sales</small>
+                            </div>
+                            <div class="col-6">
+                                <h4>{{ today_total|currency }}</h4>
+                                <small>Total</small>
+                            </div>
+                        </div>
+                        <div class="d-grid mt-2">
+                            <a href="{{ url_for('pos.sales_history') }}" class="btn btn-outline-orange btn-sm">
+                                <i class="fas fa-history me-1"></i>View Sales History
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    {% else %}
+        <!-- Sales History -->
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2><i class="fas fa-history me-2"></i>Sales History</h2>
+            <a href="{{ url_for('pos.index') }}" class="btn btn-orange">
+                <i class="fas fa-arrow-left me-2"></i>Back to POS
+            </a>
+        </div>
+        
+        <!-- Date Filter -->
+        <div class="row mb-4">
+            <div class="col-md-3">
+                <form method="GET">
+                    <div class="input-group">
+                        <input type="date" class="form-control" name="date" value="{{ filter_date }}">
+                        <button class="btn btn-outline-orange" type="submit">
+                            <i class="fas fa-search"></i>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        
+        <!-- Summary Cards -->
+        <div class="row mb-4">
+            <div class="col-md-3">
+                <div class="card bg-orange text-white">
+                    <div class="card-body text-center">
+                        <h4>{{ total_sales }}</h4>
+                        <small>Total Sales</small>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card bg-yellow text-dark">
+                    <div class="card-body text-center">
+                        <h4>${{ "%.2f"|format(total_amount) }}</h4>
+                        <small>Total Amount</small>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card bg-success text-white">
+                    <div class="card-body text-center">
+                        <h4>${{ "%.2f"|format(cash_total) }}</h4>
+                        <small>Cash Sales</small>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card bg-info text-white">
+                    <div class="card-body text-center">
+                        <h4>${{ "%.2f"|format(card_total) }}</h4>
+                        <small>Card Sales</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Sales Table -->
+        {% if sales %}
+            <div class="table-responsive">
+                <table class="table table-striped">
+                    <thead>
+                        <tr>
+                            <th>Sale #</th>
+                            <th>Customer</th>
+                            <th>Items</th>
+                            <th>Total</th>
+                            <th>Payment</th>
+                            <th>Time</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for sale in sales %}
+                        <tr>
+                            <td>#{{ sale.id }}</td>
+                            <td>{{ sale.customer_name or 'Walk-in' }}</td>
+                            <td>{{ sale.sale_items|length }} items</td>
+                            <td>${{ "%.2f"|format(sale.total_amount) }}</td>
+                            <td>
+                                <span class="badge bg-{{ 'success' if sale.payment_method == 'cash' else 'info' }}">
+                                    {{ sale.payment_method.title() }}
+                                </span>
+                            </td>
+                            <td>{{ sale.created_at.strftime('%H:%M') }}</td>
+                            <td>
+                                <button class="btn btn-info btn-sm" data-bs-toggle="modal" data-bs-target="#viewSaleModal{{ sale.id }}">
+                                    <i class="fas fa-eye"></i>
+                                </button>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="alert alert-info">
+                <i class="fas fa-info-circle me-2"></i>No sales found for {{ filter_date }}.
+            </div>
+        {% endif %}
+        
+        <!-- View Sale Modals -->
+        {% for sale in sales %}
+        <div class="modal fade" id="viewSaleModal{{ sale.id }}">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header bg-info text-white">
+                        <h5 class="modal-title">Sale Details - #{{ sale.id }}</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <table class="table table-sm">
+                            <tr>
+                                <td><strong>Customer:</strong></td>
+                                <td>{{ sale.customer_name or 'Walk-in customer' }}</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Payment Method:</strong></td>
+                                <td>{{ sale.payment_method.title() }}</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Date & Time:</strong></td>
+                                <td>{{ sale.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                            </tr>
+                            {% if sale.notes %}
+                            <tr>
+                                <td><strong>Notes:</strong></td>
+                                <td>{{ sale.notes }}</td>
+                            </tr>
+                            {% endif %}
+                        </table>
+                        
+                        <h6>Items</h6>
+                        <table class="table table-sm">
+                            <thead>
+                                <tr>
+                                    <th>Item</th>
+                                    <th>Qty</th>
+                                    <th>Price</th>
+                                    <th>Total</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for item in sale.sale_items %}
+                                <tr>
+                                    <td>{{ item.menu_item.name }}</td>
+                                    <td>{{ item.quantity }}</td>
+                                    <td>${{ "%.2f"|format(item.price) }}</td>
+                                    <td>${{ "%.2f"|format(item.price * item.quantity) }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                            <tfoot>
+                                <tr class="table-warning">
+                                    <th colspan="3">Total</th>
+                                    <th>${{ "%.2f"|format(sale.total_amount) }}</th>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if not show_history %}
+<script>
+let cart = {};
+let itemCounter = 0;
+
+// Add item to cart
+document.querySelectorAll('.pos-item').forEach(button => {
+    button.addEventListener('click', function() {
+        const id = this.dataset.id;
+        const name = this.dataset.name;
+        const price = parseFloat(this.dataset.price);
+        
+        if (cart[id]) {
+            cart[id].quantity += 1;
+        } else {
+            cart[id] = {
+                name: name,
+                price: price,
+                quantity: 1
+            };
+        }
+        
+        updateCartDisplay();
+    });
+});
+
+function updateCartDisplay() {
+    const cartItems = document.getElementById('cart-items');
+    const cartFormItems = document.getElementById('cart-form-items');
+    const totalAmount = document.getElementById('total-amount');
+    const processSaleBtn = document.getElementById('process-sale-btn');
+    
+    if (Object.keys(cart).length === 0) {
+        cartItems.innerHTML = '<p class="text-muted text-center">No items selected</p>';
+        cartFormItems.innerHTML = '';
+        totalAmount.textContent = '$0.00';
+        processSaleBtn.disabled = true;
+        return;
+    }
+    
+    let html = '';
+    let formHtml = '';
+    let total = 0;
+    let counter = 0;
+    
+    for (const [id, item] of Object.entries(cart)) {
+        const itemTotal = item.price * item.quantity;
+        total += itemTotal;
+        
+        html += `
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <div>
+                    <small>${item.name}</small><br>
+                    <strong>$${item.price.toFixed(2)} × ${item.quantity}</strong>
+                </div>
+                <div>
+                    <button type="button" class="btn btn-sm btn-outline-danger" onclick="removeFromCart('${id}')">
+                        <i class="fas fa-minus"></i>
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-success" onclick="addToCart('${id}')">
+                        <i class="fas fa-plus"></i>
+                    </button>
+                </div>
+            </div>
+        `;
+        
+        formHtml += `
+            <input type="hidden" name="item_${counter}_id" value="${id}">
+            <input type="hidden" name="item_${counter}_quantity" value="${item.quantity}">
+        `;
+        counter++;
+    }
+    
+    cartItems.innerHTML = html;
+    cartFormItems.innerHTML = formHtml;
+    totalAmount.textContent = `$${total.toFixed(2)}`;
+    processSaleBtn.disabled = false;
+}
+
+function addToCart(id) {
+    cart[id].quantity += 1;
+    updateCartDisplay();
+}
+
+function removeFromCart(id) {
+    cart[id].quantity -= 1;
+    if (cart[id].quantity <= 0) {
+        delete cart[id];
+    }
+    updateCartDisplay();
+}
+
+function clearCart() {
+    cart = {};
+    updateCartDisplay();
+}
+</script>
+{% endif %}
+{% endblock %}

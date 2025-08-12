@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+
+{% block title %}Menu - Food Connect{% endblock %}
+
+{% block content %}
+<div class="container">
+    <h2 class="mb-4"><i class="fas fa-utensils me-2"></i>Our Menu</h2>
+    
+    <!-- Search and Filter -->
+    <div class="row mb-4">
+        <div class="col-md-6">
+            <form method="GET" class="d-flex">
+                <input type="text" class="form-control me-2" name="search" placeholder="Search menu items..." value="{{ search }}">
+                <button type="submit" class="btn btn-orange">
+                    <i class="fas fa-search"></i>
+                </button>
+            </form>
+        </div>
+        
+        <div class="col-md-6">
+            <div class="btn-group w-100" role="group">
+                <a href="{{ url_for('user.menu') }}" class="btn btn-{{ 'orange' if not selected_category else 'outline-orange' }}">
+                    All Categories
+                </a>
+                {% for category in categories %}
+                    <a href="{{ url_for('user.menu', category=category.id) }}" 
+                       class="btn btn-{{ 'orange' if selected_category == category.id else 'outline-orange' }}">
+                        {{ category.name }}
+                    </a>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    
+    <!-- Menu Items -->
+    {% if menu_items %}
+        <div class="row">
+            {% for item in menu_items %}
+            <div class="col-md-6 col-lg-4 mb-4">
+                <div class="card h-100">
+                    {% if item.image_filename %}
+                        <img src="{{ url_for('static', filename='images/' + item.image_filename) }}" class="card-img-top" style="height: 200px; object-fit: cover;">
+                    {% else %}
+                        <div class="card-img-top bg-light d-flex align-items-center justify-content-center" style="height: 200px;">
+                            <i class="fas fa-utensils fa-3x text-muted"></i>
+                        </div>
+                    {% endif %}
+                    
+                    <div class="card-body">
+                        <h5 class="card-title">{{ item.name }}</h5>
+                        <p class="card-text">{{ item.description or 'Delicious food item from our kitchen.' }}</p>
+                        <p class="card-text">
+                            <strong class="text-orange">{{ item.price|currency }}</strong><br>
+                            <small class="text-muted">{{ item.category.name }}</small>
+                        </p>
+                    </div>
+                    
+                    <div class="card-footer">
+                        <div class="row align-items-center">
+                            <div class="col-8">
+                                <div class="input-group input-group-sm">
+                                    <button type="button" class="btn btn-outline-secondary" onclick="decreaseQuantity({{ item.id }})">
+                                        <i class="fas fa-minus"></i>
+                                    </button>
+                                    <input type="number" class="form-control text-center" id="qty-{{ item.id }}" value="1" min="1" max="10">
+                                    <button type="button" class="btn btn-outline-secondary" onclick="increaseQuantity({{ item.id }})">
+                                        <i class="fas fa-plus"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="col-4">
+                                <button class="btn btn-orange btn-sm w-100" onclick="addToCart({{ item.id }})">
+                                    <i class="fas fa-cart-plus"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="alert alert-info">
+            <i class="fas fa-info-circle me-2"></i>
+            {% if search %}
+                No menu items found matching "{{ search }}".
+            {% elif selected_category %}
+                No menu items found in this category.
+            {% else %}
+                No menu items available at the moment.
+            {% endif %}
+        </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function increaseQuantity(itemId) {
+    const qtyInput = document.getElementById(`qty-${itemId}`);
+    const currentValue = parseInt(qtyInput.value);
+    if (currentValue < 10) {
+        qtyInput.value = currentValue + 1;
+    }
+}
+
+function decreaseQuantity(itemId) {
+    const qtyInput = document.getElementById(`qty-${itemId}`);
+    const currentValue = parseInt(qtyInput.value);
+    if (currentValue > 1) {
+        qtyInput.value = currentValue - 1;
+    }
+}
+
+function addToCart(itemId) {
+    const qtyInput = document.getElementById(`qty-${itemId}`);
+    const quantity = parseInt(qtyInput.value);
+    
+    // Redirect to add to cart with quantity
+    window.location.href = '/user/add-to-cart/' + itemId + '?quantity=' + quantity;
+}
+</script>
+{% endblock %}
